@@ -167,6 +167,7 @@ where
             &upload_context.bilibili,
             uploaded_videos.videos,
             &recorder,
+            ctx.downloaded_cover_path().map(|p| p.to_string_lossy().into_owned()),
         )
         .await?;
         let submit_api = ctx.config().submit_api.clone();
@@ -1181,8 +1182,15 @@ pub(crate) async fn build_studio(
     bilibili: &BiliBili,
     videos: Vec<Video>,
     recorder: &Recorder,
+    downloaded_cover_path: Option<String>,
 ) -> AppResult<Studio> {
     let mut studio = studio_from_template(upload_config, videos, recorder);
+    // 封面回退逻辑：手动配置 > 下载的直播间封面
+    if studio.cover.is_empty()
+        && let Some(cover) = downloaded_cover_path.filter(|s| !s.is_empty())
+    {
+        studio.cover = cover;
+    }
     // 处理封面上传。
     //
     // 这里必须“读不到就退化成不带封面”，不能把本地路径原样交给投稿接口：
@@ -2849,7 +2857,7 @@ mod credit_tests {
         );
         let mut recorder = recorder();
         recorder.filename_prefix = Some("直播🎬".repeat(40));
-        let studio = build_studio(&upload_config, &fake_bilibili(), Vec::new(), &recorder)
+        let studio = build_studio(&upload_config, &fake_bilibili(), Vec::new(), &recorder, None)
             .await
             .unwrap();
         assert_eq!(studio.copyright, 1);
@@ -2872,9 +2880,10 @@ mod credit_tests {
             "@credit %Y年%m月%d日直播回放-{title}",
             serde_json::json!([{"uid": "22158819", "username": "羊腿umer"}]),
         );
-        let studio = build_studio(&upload_config, &fake_bilibili(), Vec::new(), &recorder())
-            .await
-            .unwrap();
+        let studio =
+            build_studio(&upload_config, &fake_bilibili(), Vec::new(), &recorder(), None)
+                .await
+                .unwrap();
         let body = serde_json::to_value(&studio).unwrap();
         assert_eq!(
             body["desc"],
@@ -2893,9 +2902,10 @@ mod credit_tests {
     #[tokio::test]
     async fn build_studio_without_credits_keeps_desc_and_null_desc_v2() {
         let upload_config = template("%Y年%m月%d日直播回放-{title}", serde_json::Value::Null);
-        let studio = build_studio(&upload_config, &fake_bilibili(), Vec::new(), &recorder())
-            .await
-            .unwrap();
+        let studio =
+            build_studio(&upload_config, &fake_bilibili(), Vec::new(), &recorder(), None)
+                .await
+                .unwrap();
         let body = serde_json::to_value(&studio).unwrap();
         assert_eq!(body["desc"], "2026年06月15日直播回放-游戏日！来博弈了");
         assert!(body["desc_v2"].is_null());
