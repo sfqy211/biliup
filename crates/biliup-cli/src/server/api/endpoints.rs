@@ -1371,7 +1371,7 @@ pub async fn post_uploads(
                             "",
                         ),
                     );
-                    let studio = build_studio(&upload_config, &bilibili, videos, &recorder).await?;
+                    let studio = build_studio(&upload_config, &bilibili, videos, &recorder, None).await?;
                     guard.observation().title(&studio.title);
                     submit_to_bilibili(&bilibili, &studio, submit_api.as_deref()).await?;
                     info!(template_id = upload_config.id, "通过页面上传成功");

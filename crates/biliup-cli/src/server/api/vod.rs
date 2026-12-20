@@ -396,7 +396,7 @@ pub async fn upload_task(
                         ),
                     );
                     let mut studio =
-                        build_studio(&upload_config, &bilibili, videos, &recorder).await?;
+                        build_studio(&upload_config, &bilibili, videos, &recorder, None).await?;
                     if let Some(custom_title) = override_title.as_deref() {
                         studio.title = custom_title.to_string();
                     }
